@@ -7,9 +7,10 @@ const REPO = path.join(__dirname, '..');
   const ok = (name, fn) => { try { fn(); n++; } catch (e) { console.error('실패:', name); throw e; } };
   const err = new Error('limit');
 
-  ok('출처 순서: 효니 책장은 예스24 → 국립중앙도서관 → 카카오, 범용판은 카카오 없음', () => {
-    assert.deepStrictEqual(F.relayChain(false), ['y24', 'nl', '']);
+  ok('출처 순서: 효니 책장·범용판 모두 예스24 → 국립중앙도서관, 카카오 없음(2026-11-30)', () => {
+    assert.deepStrictEqual(F.relayChain(false), ['y24', 'nl']);
     assert.deepStrictEqual(F.relayChain(true), ['y24', 'nl']);
+    assert(!('' in F.SRC_NAME), '카카오 출처 이름이 남아 있음');
   });
   ok('예스24에 결과가 있으면 다음 출처로 안 넘어감', () => {
     assert(!F.needNext({ src:'y24', rows:[{ t:'가' }] }));
@@ -21,7 +22,7 @@ const REPO = path.join(__dirname, '..');
     assert.strictEqual(got.src, 'nl'); assert.strictEqual(got.rows.length, 1);
   });
   ok('pickSource: 하나라도 답했고 모두 0건이면 빈 목록(못 찾음)', () => {
-    const got = F.pickSource([{ src:'y24', err }, { src:'nl', rows:[] }, { src:'', rows:[] }]);
+    const got = F.pickSource([{ src:'y24', err }, { src:'nl', rows:[] }]);
     assert.deepStrictEqual(got.rows, []);
   });
   ok('pickSource: 모두 실패면 오류(찾기 실패)', () => {
@@ -60,6 +61,8 @@ const REPO = path.join(__dirname, '..');
     // fromRelay(q, only)를 함수 값으로 넘기면 map의 번호가 출처로 들어가 범용판이 카카오를 부른다(2026-11-15 검토자 재현)
     assert(!/\.map\(fromRelay\)|search:fromRelay|\(fromRelay\)/.test(app), 'fromRelay를 함수 값으로 넘김');
     assert(app.includes("typeof only === 'string' && only in SRC_NAME"), 'fromRelay가 문자열 출처만 받음');
+    assert(!app.includes("relayBooks(q, '')") && !app.includes("fromSrc(q, '')"), '앱이 카카오(빈 출처)로 중계를 부름');
+    assert(!app.includes('카카오 미리보기'), '카카오 표지 안내가 남아 있음');
     assert(/rowSearch\(y24Query/.test(app) && /rowSearch\(tidy/.test(app), '다시 찾기가 빈 칸 채우기·책등 다시 찾기 두 곳에');
     for (const [f, p] of [['sw.js', "'js/fill-tool.js'"], ['my/sw.js', "'../js/fill-tool.js'"]]) assert(fs.readFileSync(path.join(REPO, f), 'utf8').includes(p), f);
   });

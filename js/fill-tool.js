@@ -5,9 +5,10 @@ const squeeze = (s) => (s || '').replace(/[\s\p{P}\p{S}]/gu, '').toLowerCase(); 
 // 권 표시 괄호는 남긴다(tools/fill-info.js와 같음)
 export const bareTitle = (s) => squeeze(String(s || '').replace(/\(([^)]*)\)|\[([^\]]*)\]/g, (m, a, b) => (/\d|^\s*[상중하]\s*$/.test(a || b || '') ? m : '')));
 
-// 책 찾기 출처 순서: 예스24 → 국립중앙도서관 → (효니 책장만) 카카오. 카카오는 2026-11-14 «예비로 1~2주 뒤 빼기» 결정이 있어 맨 뒤
-export const relayChain = (local) => (local ? ['y24', 'nl'] : ['y24', 'nl', '']);
-export const SRC_NAME = { y24:'예스24 책 검색', nl:'국립중앙도서관 소장자료 검색', '':'카카오 책 검색' };
+// 책 찾기 출처 순서: 예스24 → 국립중앙도서관(효니 책장·범용판 같음). 카카오 예비는 2026-11-30 뺐다(효니 «카카오 빼자», 2026-11-14 «예비로 1~2주 뒤 빼기» 결정).
+// 중계의 카카오 코드·키(tools/kakao-book-relay.gs)는 남겨 두지만 앱은 부르지 않는다. 옛 호출 모양 relayChain(LOCAL)은 그대로 받는다
+export const relayChain = () => ['y24', 'nl'];
+export const SRC_NAME = { y24:'예스24 책 검색', nl:'국립중앙도서관 소장자료 검색' };
 
 // 출처마다 물은 결과([{src, rows} 또는 {src, err}], 물은 순서대로)에서 쓸 것을 고른다.
 // 결과가 있는 첫 출처 → 없으면(모두 0건이거나 일부 실패) 빈 목록 → 모두 실패면 마지막 오류를 던진다(빈 칸 채우기의 «찾기 실패»)
