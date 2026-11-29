@@ -938,7 +938,7 @@ function reshow() {
   if (!$('sheet').open || !S.cur) return;
   if (S.cur.lib) openLib(S.cur.lib, $('sheet').returnEl); else openBook(S.cur.id, $('sheet').returnEl);
 }
-// 책 창 표지 그림(2026-11-14): 책을 열 때 중계(카카오 책 검색)로 그때그때 찾는다. 주소는 이 창이 열려 있는 동안 메모리에만 두고 저장하지 않는다(운영정책 제5조 제20호).
+// 책 창 표지 그림(2026-11-14): 책을 열 때 중계(예스24 책 검색)로 그때그때 찾는다. 주소는 이 창이 열려 있는 동안 메모리에만 두고 저장하지 않는다(운영정책 제5조 제20호).
 // 표지 색이 있는 책(= 도구가 표지를 찾은 책)만 찾는다. 못 찾거나 그림이 안 열리면 자리를 비운다
 const COVER_URL = new Map(), COVER_ASK = new Map(), COVER_Y24 = new Map();
 // 예스24 상품 번호를 아는 책(실물 책등 판)은 표지도 그 판의 그림을 바로 쓴다(2026-11-14, 예스24 Open API로 옮김). 표지 L은 세로 약 500px
@@ -953,16 +953,15 @@ function findCover(w) {
     const title = String(w.t || '').split(/\s+[-:]\s+|\s*:\s*/)[0].trim();
     const author = String(w.a || '').split('/')[0].split(/[,·]/)[0].replace(/\s+외$/, '').trim();
     const t = coverNorm(title), a = coverNorm(author);
-    // 예스24에 맞는 표지가 없거나 안 되면(2026-11-15: 0건·안 맞을 때도) 효니 책장만 카카오. 국립중앙도서관 표지는 20권 시험 0권이라 쓰지 않는다(범용판은 비움)
-    const fromSrc = (q, src) => relayBooks(q, src).catch(() => []);
-    const ask = async (q) => { const y = await fromSrc(q, 'y24'); return pick(y) || LOCAL ? y : fromSrc(q, ''); };
+    // 예스24에 맞는 표지가 없거나 안 되면 자리를 비운다(효니 책장·범용판 같음). 카카오 예비는 2026-11-30 뺐다(효니 «카카오 빼자»). 국립중앙도서관 표지는 20권 시험 0권이라 쓰지 않는다
+    const ask = (q) => relayBooks(q, 'y24').catch(() => []);
 
     const pick = (list) => { const ok = list.filter((x) => /^https:\/\//.test(x.cover || '')); const au = (x) => !a || coverNorm((x.authors || []).join()).includes(a);
       return ok.find((x) => coverNorm(x.title) === t && au(x)) || ok.find((x) => coverNorm(x.title).startsWith(t) && au(x)) || ok.find((x) => coverNorm(x.title) === t) || null; };
     const job = (async () => {
       let m = pick(await ask(`${title} ${author}`.trim()));
       if (!m && author) m = pick(await ask(title));
-      const url = m ? m.cover : ''; // 예스24 표지 L 또는(예스24가 안 될 때) 카카오 미리보기 120×174를 받은 그대로 쓴다
+      const url = m ? m.cover : ''; // 예스24 표지 L을 받은 그대로 쓴다
       if (COVER_ASK.get(w.id) !== job) return url; // 그사이 책 정보를 고쳐 forgetCover로 지워졌으면 옛 제목 결과를 메모리에 남기지 않는다(2026-11-15 검토자 지적)
       if (m && m.y24) COVER_Y24.set(w.id, m.y24); // 출처 링크용(메모리에만)
       COVER_URL.set(w.id, url); COVER_ASK.delete(w.id);
@@ -3836,16 +3835,16 @@ function showForm(title, kids, onSave, saveLabel = '저장') {
   $('form').scrollTop = 0;
 }
 /* ---------- 인터넷에서 책 찾아 채우기 ---------- */
-// 교보문고·알라딘은 다른 사이트에서 바로 읽을 수 없어(직접 확인 2026-11-05) 카카오 책 검색을 앱스크립트 중계로 먼저 찾고, 키 없는 공개 목록을 그다음에 쓴다. 안 나오면 서점 검색으로 넘겨 준다
+// 교보문고·알라딘은 다른 사이트에서 바로 읽을 수 없어(직접 확인 2026-11-05) 예스24·국립중앙도서관을 앱스크립트 중계로 먼저 찾고, 키 없는 공개 목록을 그다음에 쓴다. 안 나오면 서점 검색으로 넘겨 준다
 const BOOK_RELAY = 'https://script.google.com/macros/s/AKfycbyijv6_u2vViI8hsdMvmzFWwLoZXaeEoayBU0WlYdFiCNGHZrpTxpYOZ0qrBwqyFzA7/exec'; // 앱스크립트 웹 앱 주소(tools/kakao-book-relay.gs). 주소는 공개돼도 되고 키는 스크립트 속성에만 있다
 const relayOn = () => !!BOOK_RELAY;
 // 예스24 Open API를 먼저 쓴다(효니 책장 2026-11-14 «응, 바꿔», 범용판도 같은 날 «응, 바꿔»).
-// 예스24가 실패하면(키 없음·한도·서버 오류) 효니 책장은 카카오, 범용판은 국립중앙도서관으로 한 번 더 찾는다(범용판은 카카오 약관 «타인에게 제공» 해석 여지로 카카오를 쓰지 않음, 2026-11-05 결정). 카카오는 2026-11-28쯤 뺀다
+// 예스24가 실패하면(키 없음·한도·서버 오류) 국립중앙도서관으로 한 번 더 찾는다. 효니 책장의 카카오 예비는 2026-11-30 뺐다(효니 «카카오 빼자»)
 // 2026-11-15 바뀜(효니 쪽지 «yes24로 못 찾았을 때 대안»): 실패뿐 아니라 0건(세트 거른 뒤 포함)일 때도 다음 출처로. 순서는 js/fill-tool.js relayChain
-// (예스24 → 국립중앙도서관 → 효니 책장만 카카오). 한 책에 중계를 최대 세 번 부른다
+// (예스24 → 국립중앙도서관). 한 책에 중계를 최대 두 번 부른다
 const RELAY_SRC = 'y24';
 const RELAY_NAME = SRC_NAME.y24;
-const BACKUP_NAME = LOCAL ? SRC_NAME.nl : `${SRC_NAME.nl}·${SRC_NAME['']}`;
+const BACKUP_NAME = SRC_NAME.nl;
 const tidy = (s) => String(s || '').replace(/\s+/g, ' ').trim();
 // 책 칸 형식에 맞춘다: 제본 표시는 빼고, 저자는 «저자, 역자 옮김», 넷 이상이면 «첫 사람 외». 괄호 안은 판 이름·총서명일 수 있어 부제로 바꾸지 않는다
 const bookTitle = (s) => tidy(s).replace(/\s*\((?:반?양장본?(?:\s*hard\s*cover)?|hard\s*cover|paperback)\)$/i, '');
@@ -3966,10 +3965,10 @@ async function searchBooks(raw) {
     relayOn() && (async () => {
       const rows = await fromRelay(q);
       if (rows.some(fits)) return rows;
-      // 카카오·국립중앙도서관은 낱말 단위로 찾아 잘린 제목(«레슨 인 케미»)이나 띄엄띄엄 적은 말(«코끼리 장례식»)을 놓친다. 낱말을 줄여 다시 찾고 찾는 말이 다 들어 있는 책만 남긴다
+      // 국립중앙도서관(전에는 카카오도)은 낱말 단위로 찾아 잘린 제목(«레슨 인 케미»)이나 띄엄띄엄 적은 말(«코끼리 장례식»)을 놓친다. 낱말을 줄여 다시 찾고 찾는 말이 다 들어 있는 책만 남긴다
       const words = q.split(/\s+/);
       const tries = words.length < 2 ? [] : [...new Set([words.slice(0, -1).join(' '), ...words.filter((x) => x.length >= 2)])].filter((x) => x !== q).slice(0, 3);
-      // (x) => fromRelay(x): map의 둘째 인자(번호)가 출처(only)로 들어가 범용판이 카카오를 부르던 것을 막는다(2026-11-15 검토자 재현). 한 번 찾기에 중계는 많아야 3 + 3×3번
+      // (x) => fromRelay(x): map의 둘째 인자(번호)가 출처(only)로 들어가 엉뚱한 출처를 부르던 것을 막는다(2026-11-15 검토자 재현). 한 번 찾기에 중계는 많아야 2 + 3×2번
       const more = (await Promise.allSettled(tries.map((x) => fromRelay(x)))).flatMap((r) => (r.status === 'fulfilled' ? r.value : [])).filter(fits);
       return more.length ? uniqueBooks(more).slice(0, 8) : rows;
     }),
@@ -4523,7 +4522,7 @@ const themeShelf = (exceptId) => list().filter((x) => x.k === 'book' && x.known 
 async function autoTheme(found, id) {
   const me = { id, a:found.a || '', th:[] }, shelf = themeShelf(id);
   if (authorTheme(me, shelf) || found.kdc || !found.isbn || !relayOn()) return pickTheme(me, shelf, found.kdc, found.kid);
-  try { // 카카오에는 분류가 없어 ISBN으로 국립중앙도서관에 한 번 더 묻는다(제목으로 찾으면 다른 판이 먼저 나온다)
+  try { // 예스24에는 분류가 없어 ISBN으로 국립중앙도서관에 한 번 더 묻는다(제목으로 찾으면 다른 판이 먼저 나온다)
     const r = await getJson(`${BOOK_RELAY}?src=nl&q=${encodeURIComponent(found.isbn)}`, 12000), b = r.ok && (r.books || [])[0];
     return pickTheme(me, shelf, b ? b.kdc : '', b ? b.kid : false);
   } catch (e) { return null; }
