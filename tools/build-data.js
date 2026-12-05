@@ -2,7 +2,7 @@
 // 공개 data/public.json: 책 정보와 인스타에 이미 공개한 글만. 비공개 private-seed.json은 레포 밖(OneDrive)에 두고 Firebase에만 올린다.
 // 사용: node tools/build-data.js   (글 내용은 출력하지 않는다)
 const fs = require('fs'), path = require('path');
-const SRC = path.join(__dirname, '..', '..', '..', '클로드작업', '산출물', '내 책장');
+const SRC = path.join(__dirname, '..', '..', '..', '클로드작업', '산출물', '개인생활', '내 책장');
 const VAULT = path.join(__dirname, '..', '..', '..', '클로드작업', '옵시디언', '효니노트', '4-독서·문화');
 const read = (f) => JSON.parse(fs.readFileSync(path.join(SRC, f), 'utf8'));
 const shelf = read('shelf-data.json'), notion = read('notion-books.json'), ig = read('instagram-hyonnie_books.json');
