@@ -979,3 +979,8 @@ html[data-mode="local"] .who { order:3; margin-top:var(--space-2); }
 .y24-cands button[aria-pressed="true"] { border-color:var(--accent); box-shadow:0 0 0 2px var(--accent); }
 .y24-cands img { height:120px; width:auto; }
 .want-list > .want-row:first-child { border-top:0; }
+
+/* 폰에서 선반 1.25배(2026-12-18, 효니 고름 «C로 해» — 시안 A 도톰하게·B 입체감·C 크게 적게 중): 실물 책등 사진은 실제 비율이라 폰에서 14~17px로 얇다.
+   폭만 늘리면 사진 양옆이 잘려 제목이 끊기므로(A) 책등·선반 판을 통째로 키운다. 달 제목은 그대로, 한 줄에 들어가는 달이 줄어든다.
+   zoom은 getBoundingClientRect에도 반영돼 balanceRacks 줄 맞춤이 그대로 맞는다 */
+@media (max-width:599px) { #shelves .slot { zoom:1.25; } }
