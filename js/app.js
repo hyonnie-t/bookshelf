@@ -1293,13 +1293,13 @@ function openLibLinkTool() {
 // 돌려준 책 기록 남기기: 돌려준 빌린 책 중 빌린 동안의 기록이 없는 책(«기록 안 남길래요»로 둔 책 빼고)을 모아 책마다 다 읽음/덜 읽음/안 남김
 function openReturnRecTool() {
   const items = D.lib.filter(needsReturnRec).sort((a, b) => lastBack(b).back.localeCompare(lastBack(a).back));
-  const picks = new Map(); // 서재 id → 'done'|'part'|'skip'
+  const picks = new Map(); // 서재 id → 'done'|'part'|'want'|'skip'
   const count = el('small', { className:'pick-count', role:'status' });
-  const sum = () => { const n = (k) => [...picks.values()].filter((v) => v === k).length; count.textContent = `다 읽음 ${n('done')} · 덜 읽음 ${n('part')} · 안 남김 ${n('skip')}`; };
+  const sum = () => { const n = (k) => [...picks.values()].filter((v) => v === k).length; count.textContent = `다 읽음 ${n('done')} · 덜 읽음 ${n('part')} · 읽고 싶음 ${n('want')} · 안 남김 ${n('skip')}`; };
   const where = (it) => { const w = returnWork(it); return w ? `읽은 책 «${titleOf(w)}»에 기록을 더해요` : '새 읽은 책으로 꽂아요'; };
   const row = (it) => {
     const l = lastBack(it), name = `rr${it.id}`;
-    const segs = el('div', { className:'segs', role:'radiogroup', ariaLabel:`«${it.t}» 기록` }, [['done', '다 읽음'], ['part', '덜 읽음'], ['skip', '안 남김']].map(([v, t]) => {
+    const segs = el('div', { className:'segs', role:'radiogroup', ariaLabel:`«${it.t}» 기록` }, [['done', '다 읽음'], ['part', '덜 읽음'], wantFolds(it) ? null : ['want', '읽고 싶음'], ['skip', '안 남김']].filter(Boolean).map(([v, t]) => {
       const inp = el('input', { type:'radio', name, value:v });
       inp.onchange = () => { picks.set(it.id, v); sum(); };
       return el('label', { className:'seg' }, inp, el('span', { textContent:t }));
@@ -1308,15 +1308,16 @@ function openReturnRecTool() {
       el('div', { className:'when', textContent:[fromWho(l.who), l.d ? `${l.d} 빌림` : '', `${l.back} 돌려줌`, where(it)].filter(Boolean).join(' · ') }), segs);
   };
   const kids = [el('p', { className:'warn', textContent:items.length ? `돌려준 빌린 책 중 읽은 기록이 없는 책 ${items.length}권. 고르지 않은 책은 그대로 둬요.` : '돌려준 빌린 책은 모두 기록이 있어요.' })];
-  if (items.length) kids.push(el('small', { textContent:'기록 날짜는 돌려준 날이에요. 별점·한 줄 평은 나중에 책 창 «기록 고치기»에서 더해요. «안 남김»은 이 목록에 다시 안 나와요.' }), el('div', { className:'fill-list' }, items.map(row)));
+  if (items.length) kids.push(el('small', { textContent:'기록 날짜는 돌려준 날이에요. 별점·한 줄 평은 나중에 책 창 «기록 고치기»에서 더해요. «읽고 싶음»은 기록 없이 읽고 싶은 책으로 옮겨요. «안 남김»은 이 목록에 다시 안 나와요.' }), el('div', { className:'fill-list' }, items.map(row)));
   showForm('돌려준 책 기록 남기기', kids, async () => {
-    if (!picks.size) throw fail('책마다 다 읽음·덜 읽음·안 남김 중 하나를 골라 주세요');
-    const works = {}, lib = {}, made = [];
+    if (!picks.size) throw fail('책마다 다 읽음·덜 읽음·읽고 싶음·안 남김 중 하나를 골라 주세요');
+    const works = {}, lib = {}, made = [], wanted = new Set(); // wanted: 이 저장에서 읽고 싶은 책으로 옮긴 제목(같은 책 서재 칸이 둘이면 하나만 옮김)
     for (const it of items) {
       const v = picks.get(it.id);
       if (!v) continue;
       const l = lastBack(it);
       if (v === 'skip') { lib[it.id] = libData({ ...it, norec:l.back }); continue; }
+      if (v === 'want') { const x = toWant(it, l.back, wanted); if (x.st === 'want') wanted.add(norm(it.t || '')); lib[it.id] = libData(x); continue; }
       const rec = { d:l.back, r:null, l:'', b:'' };
       if (v === 'part') rec.st = 'unread';
       // 같은 저장에서 방금 만든 책도 본다(검토자 재현: 같은 책 서재 칸이 둘이면 새 읽은 책이 둘 생겼다)
@@ -1339,7 +1340,8 @@ function openReturnRecTool() {
     Object.entries(lib).forEach(([id, v]) => setPriv('library', id, v));
     refreshAll();
     const n = Object.keys(works).length;
-    toast(n ? `${n}권을 읽은 책 기록으로 남겼어요${made.length ? `(새로 꽂은 책 ${made.length}권)` : ''}` : '기록 없이 돌려준 책으로 뒀어요');
+    const wn = wanted.size, said = [n ? `${n}권을 읽은 책 기록으로 남겼어요${made.length ? `(새로 꽂은 책 ${made.length}권)` : ''}` : '', wn ? `${wn}권을 읽고 싶은 책에 담았어요` : ''].filter(Boolean);
+    toast(said.length ? said.join(' · ') : '기록 없이 돌려준 책으로 뒀어요');
   }, '한 번에 저장');
   if (items.length) { $('form-body').querySelector('.form-foot').prepend(el('div', { className:'pick-sum' }, count)); sum(); }
   else $('form-body').querySelector('.form-foot').hidden = true; // 할 일이 없으면 저장 단추도 없다(검토자 지적)
@@ -2686,10 +2688,17 @@ const loanRecSince = (w, l) => !!w && w.recs.some((r) => (r.d || '') >= ((l && l
 const lastBack = (it) => it.loans.filter((x) => x.dir === 'in' && x.back).sort((a, b) => b.back.localeCompare(a.back))[0] || null;
 const returnWork = (it) => libWork(it) || (it.t ? readMatch(it.t, it.a) : null);
 const needsReturnRec = (it) => { const l = it.st === 'in' && !openLoan(it) ? lastBack(it) : null; return !!l && it.norec !== l.back && it.norec !== true && !loanRecSince(returnWork(it), l); };
+/* 못 읽고 돌려준 책 → 읽고 싶은 책(2026-12-21, 출처: 효니 말 «도서관 책 못 읽고 돌려주는 경우 읽고 싶은 책에 넣어도 좋을 듯»)
+   같은 서재 칸을 st:'want'로 바꾼다(빌린 기록 loans·책등 y24·이어진 책 w는 그대로, 다시 «빌렸어요» 하면 loans에 이어 붙는다). added는 돌려준 날이라 «최근 담은» 맨 앞.
+   같은 제목이 이미 읽고 싶은 책에 있으면 하나 더 만들지 않고 «기록 안 남길래요»처럼 norec만 남긴다. st가 'in'이 아니게 되니 «돌려준 책 기록 남기기»에도 다시 안 나온다 */
+const wantTwin = (it, taken = new Set()) => { const key = norm(it.t || ''); return !!key && (taken.has(key) || D.lib.some((x) => x.id !== it.id && isWant(x) && norm(x.t) === key)); };
+const wantFolds = (it) => !!wantDoneWork(it); // 이미 읽은 책(다시 빌린 책)은 읽고 싶은 책에 담아도 «읽은 책이 된 책»으로 접혀 안 보이니 고르지 못하게(검토자 지적)
+const toWant = (it, back, taken) => (wantTwin(it, taken) ? { ...it, norec:back } : { ...it, st:'want', added:back });
 async function askReturnRec(it, l) {
   if (loanRecSince(returnWork(it), l)) return;
-  const pick = await choose(`«${it.t || '이 책'}»을 돌려줬어요. 읽은 책에 기록으로 남길까요?`, [['done', '다 읽었어요'], ['part', '덜 읽었어요'], ['skip', '기록 안 남길래요']]);
+  const pick = await choose(`«${it.t || '이 책'}»을 돌려줬어요. 읽은 책에 기록으로 남길까요?`, [['done', '다 읽었어요'], ['part', '덜 읽었어요'], wantFolds(it) ? null : ['want', '못 읽었어요 · 읽고 싶은 책에 담기'], ['skip', '기록 안 남길래요']].filter(Boolean));
   if (pick === 'skip') { saveLib({ ...it, norec:l.back || today() }, '기록 없이 돌려준 책으로 뒀어요').catch(saveFailed); return; }
+  if (pick === 'want') { const twin = wantTwin(it); saveLib(toWant(it, l.back || today()), twin ? '이미 읽고 싶은 책에 있어요' : '읽고 싶은 책에 담았어요. 다음에 또 빌려요').catch(saveFailed); return; }
   if (pick) openReturnRec(it, pick === 'part');
 }
 async function openReturnRec(it, part) {
