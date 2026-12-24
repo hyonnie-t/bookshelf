@@ -37,6 +37,7 @@
 - `index.html` 뼈대, `css/app.css` 차분한 서가 스타일, `js/app.js` 화면 전부(읽은 책·내 서재·서평·돌아보기·입력 양식), `js/fb.js` 로그인과 비공개 저장, `sw.js` 앱 파일 캐시(비공개 기록은 캐시 안 함)
 - `data/public.json` 공개 데이터(books, posts). 비공개 칸을 넣지 않는다
 - `data/widget.json` 아이폰 위젯용 작은 공개 파일(2026-12-25, 계획 `클로드작업\산출물\개인생활\2026-12-25_폰위젯`): `at`(공개 반영한 날)·`year`·`count`(올해 읽은 권수)·`reading`(읽는 중 최근 3권 `id t a`)·`last`(최근 다 읽은 책 1권). `tools/widget-data.js`가 비공개 기록은 받지 않고 다 만든 공개본만 보고 만든다. 권수·순서는 방문자 화면(돌아보기 «해마다 읽은 책»·책장 «최근부터»)과 같아서, 나만 보기 책을 세는 주인 화면과는 다를 수 있다. 앱은 이 파일을 읽지 않는다(그래서 `sw.js` 목록에 없음). 시험 `tools/test-widget-data.js`
+  - `quotes`(2026-12-25): 이미 공개된 밑줄 중 90자 이하 `[{id,t,a,q,n}]`, `n`은 예스24 상품 번호(표지). 위젯 «책 속 한 문장»이 날마다 하나씩 쓴다.
 - 비공개 데이터: 시간표 앱과 같은 Firebase(timetable-af612) RTDB `users/{주인uid}/bookshelf`의 `works`·`igLinks`·`igAdded`·`library`. 규칙상 본인만 읽고 쓴다. 주인은 `js/fb.js`의 OWNER_UID
 - 관악구통합도서관 빌린 책은 `st:'in'`, 빌려 준 곳은 분관 이름(관악중앙도서관·조원도서관)으로 넣었다(2026-11-05 5권)
 - `library/{id}` 내 서재의 책: `t a p th where added`, `st`(own 소장/in 빌려 온 책), `w`(이어진 읽은 책 id, 없으면 빈 값), `loans[]`(`dir` out/in, `who d due back`). 빌려 온 책을 돌려주면 서가에서 빠지고 지난 기록에만 남는다. 읽은 책(`works`)에 섞지 않아 돌아보기 숫자가 그대로다. `tools/publish.js`는 이 칸을 읽지 않는다
@@ -332,5 +333,7 @@ works 칸(비공개 `works/{id}`)마다 기존 흐름에서 어떻게 되는지.
 카카오 예비 뺌(2026-11-30, PR 103): 새 칸·저장 값 없음. 출처 순서(`relayChain`)를 쓰는 흐름을 하나씩 봄 — 책 찾기 `searchBooks`(모든 창의 `bookLookup`·여러 권 꽂기·읽고 싶은 책 담기)·빈 칸 채우기 `fillRow`·다시 찾기 `rowSearch`·메모로 책 맞히기 `suggest`·사진 바코드 `photoBooks`·읽고 싶은 책 책등 `look`: 모두 `fromRelay`를 거쳐 예스24 → 국립중앙도서관, 카카오 결과에만 있던 칸 없음(`isbnOf`의 10·13자리 처리는 그대로 둬도 무해). 주제 고르기 `autoTheme`는 원래 `src=nl`. 책등 다시 찾기 `y24Picker`·`findCands`는 원래 `src=y24`만. 표지 `findCover`는 못 찾으면 비움(공개·저장 값 없음, `forgetCover` 그대로). `from` 표시는 `SRC_NAME`에 있는 출처만 나옴. PC 도구(`fill-info.js`·`cover-colors.js`)는 안 건드림.
 
 위젯 자료 `data/widget.json`(2026-12-25, PR 109): 저장 칸·화면 코드 변경 없음. 트리거: `tools/publish.js`·`tools/widget-data.js`·`js/app.js`의 `readYear`·`rebuild`(`y`·`md`)·`js/reading.js` `countsRead`. 기존 흐름과의 관계: 합치기·되돌리기는 공개본 `moved`를 따라 서평 날짜만 남긴 책에 붙임(빠진 책은 공개본에 없어 안 셈), 나만 보기·보관·추정 책은 공개본에 없어 안 나감, 읽는 중·안 읽음은 `st`로 권수에서 빠짐, `ms`·`ls`·`qs`는 안 읽음, 범용판·백업·볼트 내보내기·찾기·서비스워커와는 닿지 않음. 티스토리 글 가져오기(`fetch-blog.js`, 매일)는 `widget.json`을 다시 쓰지 않아 날짜가 연도뿐인 책의 순서는 다음 공개 반영 때 맞춰진다. 같은 계산이 두 곳(앱 `readYear`·`md` ↔ `widget-data.js` `yearOf`·`dayOf`)이라 한쪽을 바꾸면 다른 쪽도 바꾼다(시험 `tools/test-widget-data.js`). 바깥에서 쓰는 곳: 효니 아이폰의 Claude 위젯(비공개 아티팩트)이 이 주소와 `at year count reading last`·`id t a` 이름을 읽으니 이름을 바꾸거나 파일을 옮기면 위젯이 멈춘다.
+
+위젯 밑줄 문장 `quotes`(2026-12-25, 출처: 효니가 시안 3가지 중 2번 «책 속 한 문장»을 고름): 저장 칸·화면 코드 변경 없음. 트리거: `publish.js`의 `qs`·`y24Of`, `data/y24.json`, `widget-data.js` `quotes`·`QUOTE_MAX`. 공개본 `qs`에서 90자 이하만 가져오므로 «공개»를 끈 밑줄·내 생각(why)·쪽·날짜·나만 보기 책은 안 들어가고, 밑줄을 고치거나 끄거나 책을 합치면 다음 공개 반영 때 같이 바뀐다. 표지 번호 `n`은 주인이 고른 판(`books[].y24`) → `y24.json` 순서로 앱 `realOf`와 같고, 0(색 책등)이면 비워 위젯이 표지 없이 보인다. `yes24-spines.js`로 `y24.json`만 바꾸면 `node tools/widget-data.js`를 돌리거나 다음 공개 반영까지 기다린다. 바깥에서 쓰는 곳: 위젯이 `quotes`의 `id t a q n`과 `https://image.yes24.com/goods/<n>/L`을 읽는다.
 
 알려진 한계: 티스토리 글 연결(`tools/fetch-blog.js`)은 제목이 정확히 같은 마지막 책에 붙고 앱에서 못 고친다. 빠진 책의 제목으로만 쓴 글은 공개 화면에서 연결이 빠질 수 있다.
