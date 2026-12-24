@@ -12,7 +12,7 @@ const run = (args, cwd) => execFileSync(process.execPath, args, { cwd:cwd || tmp
 console.log('공개 반영');
 fs.mkdirSync(path.join(tmp, 'pub', 'tools'), { recursive:true });
 fs.mkdirSync(path.join(tmp, 'pub', 'data'));
-fs.copyFileSync(path.join(REPO, 'tools/publish.js'), path.join(tmp, 'pub/tools/publish.js'));
+['publish.js', 'widget-data.js'].forEach((f) => fs.copyFileSync(path.join(REPO, 'tools', f), path.join(tmp, 'pub/tools', f)));
 fs.writeFileSync(path.join(tmp, 'pub/data/blog.json'), '{"posts":[]}');
 fs.writeFileSync(path.join(tmp, 'pub/data/public.json'), JSON.stringify({ at:'2026-01-01', books:[{ id:'b1', t:'공개 책', a:'저자', k:'book', th:[], y:'2026', fd:'2026-01-01' }, { id:'b7', t:'공개본에만 있던 책', a:'저자', k:'book', th:[], y:'2026', fd:'2026-01-01' }], posts:[] }));
 const mark = { id:'m1', d:'2026-11-07', p:'129–130', q:SECRET, why:THINK };

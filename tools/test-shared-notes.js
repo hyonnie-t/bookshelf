@@ -8,7 +8,7 @@ let passed = 0;
 const ok = (name, fn) => { fn(); passed++; console.log('  통과', name); };
 fs.mkdirSync(path.join(tmp, 'tools'), { recursive:true });
 fs.mkdirSync(path.join(tmp, 'data'));
-fs.copyFileSync(path.join(REPO, 'tools/publish.js'), path.join(tmp, 'tools/publish.js'));
+['publish.js', 'widget-data.js'].forEach((f) => fs.copyFileSync(path.join(REPO, 'tools', f), path.join(tmp, 'tools', f)));
 fs.writeFileSync(path.join(tmp, 'data/blog.json'), '{"posts":[]}');
 fs.writeFileSync(path.join(tmp, 'data/public.json'), JSON.stringify({ at:'2026-01-01', books:[{ id:'b1', t:'공개 책', a:'저자', k:'book', th:[], y:'2026', fd:'2026-01-01' }], posts:[] }));
 const long = '길'.repeat(1001);

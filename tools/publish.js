@@ -5,6 +5,7 @@
 // 글 하나씩 공개(효니 요청 2026-11-09): 메모(notes)·기록(recs)은 기본이 나만 보기이고, 앱에서 «공개하기»를 누른(pub:true) 글만 본문(b, 없으면 한 줄 평 l)과 날짜를 books[].ms=[[본문, 날짜],...]로 옮긴다(1000자 이하, 최대 5개). 별점·읽는 중 표시·메모 종류는 안 간다. 책이 공개 상태일 때만 올라가고, 글이 공개라고 책이 공개되지는 않는다
 // 나만 보기(only): 켠 칸은 공개본에서 뺀다. 정한 적 없으면 책·영화가 아닌 칸은 나만 본다. js/app.js의 isOnlyMe와 같은 기준
 const fs = require('fs'), path = require('path');
+const { writeWidget } = require('./widget-data.js'); // 아이폰 위젯용 data/widget.json(2026-12-25)
 const OUT = path.join(__dirname, '..', 'data', 'public.json');
 const pub = JSON.parse(fs.readFileSync(OUT, 'utf8'));
 const priv = JSON.parse(fs.readFileSync(process.argv[2], 'utf8').replace(/^\uFEFF/, ''));
@@ -39,7 +40,8 @@ const heirs = new Set(mergedIds.filter((id) => books.has(id)).map(movedTo));
 const merged = new Set(mergedIds.map(movedTo));
 const staysPublic = (id, w) => !!w.t && !w.guess && (heirs.has(id) || (merged.has(id) && books.has(id)) || (books.has(id) && ((w.marks || []).length > 0 || sharedTexts(w).length > 0))); // 공개한 글(ms)이 있어도 같다. 이미 공개된 책은 밑줄만 저장해 비공개 칸이 생겨도 빠지지 않는다
 const reviewed = new Set([...posts.values()].flatMap((p) => p.w.map(movedTo)));
-const blogged = new Set((JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'data', 'blog.json'), 'utf8')).posts || []).flatMap((p) => (p.w || []).map(movedTo)));
+const blogPosts = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'data', 'blog.json'), 'utf8')).posts || [];
+const blogged = new Set(blogPosts.flatMap((p) => (p.w || []).map(movedTo)));
 Object.entries(works).forEach(([id, w]) => {
   w.id = id;
   const recs = w.recs || [];
@@ -61,4 +63,5 @@ if (/"(recs|notes|archived|marks|q|why|r|l|b)":/.test(JSON.stringify([...books.v
 if ([...books.values()].some((b) => (b.qs || []).length > QS_MAX || (b.qs || []).some((x) => !Array.isArray(x) || x.length !== 2 || x[0].length > 160))) throw new Error('공개 밑줄 형식이 맞지 않습니다');
 if ([...books.values()].some((b) => (b.ms || []).length > MS_COUNT || (b.ms || []).some((x) => !Array.isArray(x) || x.length !== 2 || typeof x[0] !== 'string' || x[0].length > MS_MAX))) throw new Error('공개 글 형식이 맞지 않습니다');
 if ([...books.values()].some((b) => (b.ls || []).length > LS_COUNT || (b.ls || []).some((x) => !Array.isArray(x) || x.length !== 2 || typeof x[0] !== 'string' || x[0].length > LS_MAX))) throw new Error('공개 한 줄 평 형식이 맞지 않습니다');
-console.log({ 책:books.size, 글:posts.size, 한줄평:[...books.values()].reduce((a, b) => a + (b.ls || []).length, 0), 한줄평책:[...books.values()].filter((b) => (b.ls || []).length).length, 추가:added, 변경:changed, 제외:removed, 크기KB:text.length / 1024 | 0 });
+const widget = writeWidget(path.dirname(OUT), out, blogPosts); // 위 검사를 다 지난 공개본으로만 만든다
+console.log({ 책:books.size, 글:posts.size, 한줄평:[...books.values()].reduce((a, b) => a + (b.ls || []).length, 0), 한줄평책:[...books.values()].filter((b) => (b.ls || []).length).length, 추가:added, 변경:changed, 제외:removed, 크기KB:text.length / 1024 | 0, 위젯:`${widget.year}년 ${widget.count}권·읽는 중 ${widget.reading.length}권` });

@@ -36,6 +36,7 @@
 ## 구조
 - `index.html` 뼈대, `css/app.css` 차분한 서가 스타일, `js/app.js` 화면 전부(읽은 책·내 서재·서평·돌아보기·입력 양식), `js/fb.js` 로그인과 비공개 저장, `sw.js` 앱 파일 캐시(비공개 기록은 캐시 안 함)
 - `data/public.json` 공개 데이터(books, posts). 비공개 칸을 넣지 않는다
+- `data/widget.json` 아이폰 위젯용 작은 공개 파일(2026-12-25, 계획 `클로드작업\산출물\개인생활\2026-12-25_폰위젯`): `at`(공개 반영한 날)·`year`·`count`(올해 읽은 권수)·`reading`(읽는 중 최근 3권 `id t a`)·`last`(최근 다 읽은 책 1권). `tools/widget-data.js`가 비공개 기록은 받지 않고 다 만든 공개본만 보고 만든다. 권수·순서는 방문자 화면(돌아보기 «해마다 읽은 책»·책장 «최근부터»)과 같아서, 나만 보기 책을 세는 주인 화면과는 다를 수 있다. 앱은 이 파일을 읽지 않는다(그래서 `sw.js` 목록에 없음). 시험 `tools/test-widget-data.js`
 - 비공개 데이터: 시간표 앱과 같은 Firebase(timetable-af612) RTDB `users/{주인uid}/bookshelf`의 `works`·`igLinks`·`igAdded`·`library`. 규칙상 본인만 읽고 쓴다. 주인은 `js/fb.js`의 OWNER_UID
 - 관악구통합도서관 빌린 책은 `st:'in'`, 빌려 준 곳은 분관 이름(관악중앙도서관·조원도서관)으로 넣었다(2026-11-05 5권)
 - `library/{id}` 내 서재의 책: `t a p th where added`, `st`(own 소장/in 빌려 온 책), `w`(이어진 읽은 책 id, 없으면 빈 값), `loans[]`(`dir` out/in, `who d due back`). 빌려 온 책을 돌려주면 서가에서 빠지고 지난 기록에만 남는다. 읽은 책(`works`)에 섞지 않아 돌아보기 숫자가 그대로다. `tools/publish.js`는 이 칸을 읽지 않는다
@@ -60,6 +61,7 @@
 - 비공개 내용(메모·기록·별점·한 줄 평)을 레포·공개 JSON·답변·로그에 넣지 않는다. 글 내용 대신 건수와 코드만 출력한다.
 - 앱 파일을 바꾸면 `sw.js`의 `VERSION`을 올린다(네트워크 우선이라 옛 캐시 정리용).
 - 공개 반영 순서: `npx.cmd firebase-tools database:get /users/<uid>/bookshelf --project timetable-af612 -o private.local.json` → `node tools/publish.js private.local.json` → (책등 색 다시 뽑기 표시가 있으면, 2026-11-15) `node tools/cover-colors.js private.local.json` → private.local.json 지우기 → 커밋·푸시. (`private*.json`, `*.local.json`은 gitignore)
+- 공개 반영 커밋에는 `data/public.json`과 `data/widget.json`을 같이 넣는다(2026-12-25, `publish.js`가 둘 다 쓴다. 한쪽만 올리면 위젯 숫자가 앱과 어긋난다)
 - 실제 Firebase 쓰기 시험은 효니가 시킬 때만 한다. 기능 시험은 `?demo=1`.
 - 별점은 0.5 단위(`r`: 0~5, 효니 결정 2026-11-05). 0은 «최하», 표시는 `starText`, 단계 목록은 `RATING_STEPS`.
 - 화면 확인은 폰 375 · 태블릿 768·1180 · PC 1280, 눕힌 폰 812×375, 다크 모드까지. 터치 규칙은 폭 768 미만 흉내에서만 켜지므로 태블릿은 규칙을 직접 넣어 잰다.
@@ -328,5 +330,7 @@ works 칸(비공개 `works/{id}`)마다 기존 흐름에서 어떻게 되는지.
 새 창·단추(2026-11-16 저녁): 돌아보기 «YYYY년 결산» 카드(해를 골랐을 때)·«YYYY년 결산 카드 그림으로 저장», 이달의 돌아보기 «아직 답하지 못한 질문»(«다른 질문»)·«결산 글감 고르기». 새 저장 칸은 없다(글감은 위 표의 `meta/toGeulgam` 줄 그대로, why 글자만 «결산 글감»). 기존 흐름과의 관계: 연말 결산 묶음은 `readYear`라 «해마다» 막대·성향 카드와 숫자가 같고, 합치기로 빠진 책은 `list()`에 없어 안 세고, 안 읽음·읽는 중은 `countsRead`로 빠진다. 물음표는 합치기로 옮긴 메모·밑줄·기록(`from`)도 남긴 책에서 읽고, 메모 보관(`archived`)은 읽지 않는다. 결산 글감은 합쳐서 빠진 책 키를 `geulKeys`(`movedTo`)로 따라간다. 공개 반영·범용판·볼트 내보내기·찾기와는 닿지 않는다.
 
 카카오 예비 뺌(2026-11-30, PR 103): 새 칸·저장 값 없음. 출처 순서(`relayChain`)를 쓰는 흐름을 하나씩 봄 — 책 찾기 `searchBooks`(모든 창의 `bookLookup`·여러 권 꽂기·읽고 싶은 책 담기)·빈 칸 채우기 `fillRow`·다시 찾기 `rowSearch`·메모로 책 맞히기 `suggest`·사진 바코드 `photoBooks`·읽고 싶은 책 책등 `look`: 모두 `fromRelay`를 거쳐 예스24 → 국립중앙도서관, 카카오 결과에만 있던 칸 없음(`isbnOf`의 10·13자리 처리는 그대로 둬도 무해). 주제 고르기 `autoTheme`는 원래 `src=nl`. 책등 다시 찾기 `y24Picker`·`findCands`는 원래 `src=y24`만. 표지 `findCover`는 못 찾으면 비움(공개·저장 값 없음, `forgetCover` 그대로). `from` 표시는 `SRC_NAME`에 있는 출처만 나옴. PC 도구(`fill-info.js`·`cover-colors.js`)는 안 건드림.
+
+위젯 자료 `data/widget.json`(2026-12-25, PR 109): 저장 칸·화면 코드 변경 없음. 트리거: `tools/publish.js`·`tools/widget-data.js`·`js/app.js`의 `readYear`·`rebuild`(`y`·`md`)·`js/reading.js` `countsRead`. 기존 흐름과의 관계: 합치기·되돌리기는 공개본 `moved`를 따라 서평 날짜만 남긴 책에 붙임(빠진 책은 공개본에 없어 안 셈), 나만 보기·보관·추정 책은 공개본에 없어 안 나감, 읽는 중·안 읽음은 `st`로 권수에서 빠짐, `ms`·`ls`·`qs`는 안 읽음, 범용판·백업·볼트 내보내기·찾기·서비스워커와는 닿지 않음. 티스토리 글 가져오기(`fetch-blog.js`, 매일)는 `widget.json`을 다시 쓰지 않아 날짜가 연도뿐인 책의 순서는 다음 공개 반영 때 맞춰진다. 같은 계산이 두 곳(앱 `readYear`·`md` ↔ `widget-data.js` `yearOf`·`dayOf`)이라 한쪽을 바꾸면 다른 쪽도 바꾼다(시험 `tools/test-widget-data.js`). 바깥에서 쓰는 곳: 효니 아이폰의 Claude 위젯(비공개 아티팩트)이 이 주소와 `at year count reading last`·`id t a` 이름을 읽으니 이름을 바꾸거나 파일을 옮기면 위젯이 멈춘다.
 
 알려진 한계: 티스토리 글 연결(`tools/fetch-blog.js`)은 제목이 정확히 같은 마지막 책에 붙고 앱에서 못 고친다. 빠진 책의 제목으로만 쓴 글은 공개 화면에서 연결이 빠질 수 있다.
