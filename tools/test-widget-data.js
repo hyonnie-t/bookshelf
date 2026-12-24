@@ -60,9 +60,9 @@ ok('한 줄 평·글·밑줄에 단 생각·공개를 끈 밑줄·나만 보기 
 fs.rmSync(tmp, { recursive:true, force:true });
 
 const real = fs.readFileSync(path.join(REPO, 'data/widget.json'), 'utf8');
-ok('레포의 widget.json은 60KB보다 작고(위젯 저장 한도 64KB) 정한 칸만 있으며, 문장은 공개본에 있는 것뿐이다', () => {
+ok('레포의 widget.json은 200KB보다 작고(위젯이 한 시간마다 받으므로 가볍게, 받기 한도는 4MB) 정한 칸만 있으며, 문장은 공개본에 있는 것뿐이다', () => {
   const w = JSON.parse(real);
-  assert(Buffer.byteLength(real) < 60000);
+  assert(Buffer.byteLength(real) < 200000);
   assert.deepStrictEqual(Object.keys(w), KEYS);
   [...w.reading, w.last].filter(Boolean).forEach((b) => assert.deepStrictEqual(Object.keys(b), ['id', 't', 'a']));
   const open = new Map(JSON.parse(fs.readFileSync(path.join(REPO, 'data/public.json'), 'utf8')).books.map((b) => [b.id, (b.qs || []).map((x) => x[0].replace(/\s+/g, ' ').trim())]));
