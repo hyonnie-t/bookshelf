@@ -62,6 +62,7 @@
 - 비공개 내용(메모·기록·별점·한 줄 평)을 레포·공개 JSON·답변·로그에 넣지 않는다. 글 내용 대신 건수와 코드만 출력한다.
 - 앱 파일을 바꾸면 `sw.js`의 `VERSION`을 올린다(네트워크 우선이라 옛 캐시 정리용).
 - 공개 반영 순서: `npx.cmd firebase-tools database:get /users/<uid>/bookshelf --project timetable-af612 -o private.local.json` → `node tools/publish.js private.local.json` → (책등 색 다시 뽑기 표시가 있으면, 2026-11-15) `node tools/cover-colors.js private.local.json` → private.local.json 지우기 → 커밋·푸시. (`private*.json`, `*.local.json`은 gitignore)
+- 공개 반영 전 차이 보기(2026-12-25): `publish.js`는 그동안 안 올린 변경(주제·한 줄 평 등)을 모두 같이 넣는다. 효니가 일부만 올리라고 했으면 `git diff`로 바뀐 칸을 보고 부탁받은 칸만 남긴다.
 - 공개 반영 커밋에는 `data/public.json`과 `data/widget.json`을 같이 넣는다(2026-12-25, `publish.js`가 둘 다 쓴다. 한쪽만 올리면 위젯 숫자가 앱과 어긋난다)
 - 실제 Firebase 쓰기 시험은 효니가 시킬 때만 한다. 기능 시험은 `?demo=1`.
 - 별점은 0.5 단위(`r`: 0~5, 효니 결정 2026-11-05). 0은 «최하», 표시는 `starText`, 단계 목록은 `RATING_STEPS`.
