@@ -36,6 +36,7 @@
 ## 구조
 - `index.html` 뼈대, `css/app.css` 차분한 서가 스타일, `js/app.js` 화면 전부(읽은 책·내 서재·서평·돌아보기·입력 양식), `js/fb.js` 로그인과 비공개 저장, `sw.js` 앱 파일 캐시(비공개 기록은 캐시 안 함)
 - `data/public.json` 공개 데이터(books, posts). 비공개 칸을 넣지 않는다
+- `data/widget.json` 아이폰 위젯용 작은 공개 파일(2026-12-25, 계획 `클로드작업\산출물\개인생활\2026-12-25_폰위젯`): `at`(공개 반영한 날)·`year`·`count`(올해 읽은 권수)·`reading`(읽는 중 최근 3권 `id t a`)·`last`(최근 다 읽은 책 1권). `tools/widget-data.js`가 비공개 기록은 받지 않고 다 만든 공개본만 보고 만든다. 권수·순서는 방문자 화면(돌아보기 «해마다 읽은 책»·책장 «최근부터»)과 같아서, 나만 보기 책을 세는 주인 화면과는 다를 수 있다. 앱은 이 파일을 읽지 않는다(그래서 `sw.js` 목록에 없음). 시험 `tools/test-widget-data.js`
 - 비공개 데이터: 시간표 앱과 같은 Firebase(timetable-af612) RTDB `users/{주인uid}/bookshelf`의 `works`·`igLinks`·`igAdded`·`library`. 규칙상 본인만 읽고 쓴다. 주인은 `js/fb.js`의 OWNER_UID
 - 관악구통합도서관 빌린 책은 `st:'in'`, 빌려 준 곳은 분관 이름(관악중앙도서관·조원도서관)으로 넣었다(2026-11-05 5권)
 - `library/{id}` 내 서재의 책: `t a p th where added`, `st`(own 소장/in 빌려 온 책), `w`(이어진 읽은 책 id, 없으면 빈 값), `loans[]`(`dir` out/in, `who d due back`). 빌려 온 책을 돌려주면 서가에서 빠지고 지난 기록에만 남는다. 읽은 책(`works`)에 섞지 않아 돌아보기 숫자가 그대로다. `tools/publish.js`는 이 칸을 읽지 않는다
@@ -60,6 +61,7 @@
 - 비공개 내용(메모·기록·별점·한 줄 평)을 레포·공개 JSON·답변·로그에 넣지 않는다. 글 내용 대신 건수와 코드만 출력한다.
 - 앱 파일을 바꾸면 `sw.js`의 `VERSION`을 올린다(네트워크 우선이라 옛 캐시 정리용).
 - 공개 반영 순서: `npx.cmd firebase-tools database:get /users/<uid>/bookshelf --project timetable-af612 -o private.local.json` → `node tools/publish.js private.local.json` → (책등 색 다시 뽑기 표시가 있으면, 2026-11-15) `node tools/cover-colors.js private.local.json` → private.local.json 지우기 → 커밋·푸시. (`private*.json`, `*.local.json`은 gitignore)
+- 공개 반영 커밋에는 `data/public.json`과 `data/widget.json`을 같이 넣는다(2026-12-25, `publish.js`가 둘 다 쓴다. 한쪽만 올리면 위젯 숫자가 앱과 어긋난다)
 - 실제 Firebase 쓰기 시험은 효니가 시킬 때만 한다. 기능 시험은 `?demo=1`.
 - 별점은 0.5 단위(`r`: 0~5, 효니 결정 2026-11-05). 0은 «최하», 표시는 `starText`, 단계 목록은 `RATING_STEPS`.
 - 화면 확인은 폰 375 · 태블릿 768·1180 · PC 1280, 눕힌 폰 812×375, 다크 모드까지. 터치 규칙은 폭 768 미만 흉내에서만 켜지므로 태블릿은 규칙을 직접 넣어 잰다.
