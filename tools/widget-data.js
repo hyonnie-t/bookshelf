@@ -11,14 +11,15 @@ function widgetData(pub, blogPosts = []) {
   const postDays = new Map();
   [...(pub.posts || []), ...blogPosts].forEach((p) => new Set((p.w || []).map(movedTo)).forEach((id) => { if (!postDays.has(id)) postDays.set(id, []); postDays.get(id).push(p.d); }));
   const inYear = (days, y) => days.filter((d) => d && d.length >= 7 && d.slice(0, 4) === y).sort()[0];
-  const dayOf = (b) => inYear([b.fd], b.y) || inYear(postDays.get(b.id) || [], b.y) || b.fd || '';
-  const newest = (list) => list.map((b) => [dayOf(b), b]).sort((a, b) => b[0].localeCompare(a[0])).map(([, b]) => b);
+  const yearOf = (b) => b.y || ([...(postDays.get(b.id) || [])].filter(Boolean).sort()[0] || '').slice(0, 4); // 연도가 비면 처음 쓴 글의 해(js/app.js rebuild)
+  const dayOf = (b) => inYear([b.fd], yearOf(b)) || inYear(postDays.get(b.id) || [], yearOf(b)) || b.fd || '';
+  const newest = (list) => list.map((b) => [yearOf(b) + ' ' + dayOf(b), b]).sort((a, b) => b[0].localeCompare(a[0])).map(([, b]) => b);
   const slim = (b) => ({ id:b.id, t:b.t, a:b.a || '' }); // id는 책 창 주소(#book/id)에 쓴다
   const books = (pub.books || []).filter((b) => b.k === 'book' && b.t);
   const done = books.filter((b) => !b.st); // 읽는 중('reading')·안 읽음('not')은 읽은 권수에서 뺀다
   const year = pub.at.slice(0, 4);
   const last = newest(done)[0];
-  return { at:pub.at, year:+year, count:done.filter((b) => b.y === year).length, reading:newest(books.filter((b) => b.st === 'reading')).slice(0, READING_MAX).map(slim), last:last ? slim(last) : null };
+  return { at:pub.at, year:+year, count:done.filter((b) => yearOf(b) === year).length, reading:newest(books.filter((b) => b.st === 'reading')).slice(0, READING_MAX).map(slim), last:last ? slim(last) : null };
 }
 
 function writeWidget(dataDir, pub, blogPosts) {

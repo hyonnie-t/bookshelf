@@ -20,6 +20,11 @@ ok('날짜가 연도뿐인 책은 그해 글 날짜로 본다(합친 책의 글�
   assert.strictEqual(widgetData({ ...pub, posts:[{ c:'p', d:'2026-12-01', w:['old'] }] }).last.id, 'd');
   assert.strictEqual(widgetData(pub, [{ c:'q', d:'2026-12-01', w:['d'] }]).last.id, 'd');
 });
+ok('연도가 비면 처음 쓴 글의 해로 세고, 순서는 책장처럼 연도가 먼저다', () => {
+  const w = widgetData({ at:'2026-12-25', books:[book('e', '', ''), book('g', '2025', '2026-05-01')], posts:[{ c:'p', d:'2026-02-01', w:['e'] }] });
+  assert.strictEqual(w.count, 1);
+  assert.strictEqual(w.last.id, 'e');
+});
 ok('책이 없으면 0권·빈 목록·null', () => assert.deepStrictEqual(widgetData({ at:'2027-01-01', books:[], posts:[] }), { at:'2027-01-01', year:2027, count:0, reading:[], last:null }));
 
 // 공개 반영을 임시 사본에서 끝까지 돌린다
