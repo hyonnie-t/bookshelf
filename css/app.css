@@ -984,3 +984,44 @@ html[data-mode="local"] .who { order:3; margin-top:var(--space-2); }
    폭만 늘리면 사진 양옆이 잘려 제목이 끊기므로(A) 책등·선반 판을 통째로 키운다. 달 제목은 그대로, 한 줄에 들어가는 달이 줄어든다.
    zoom은 getBoundingClientRect에도 반영돼 balanceRacks 줄 맞춤이 그대로 맞는다 */
 @media (max-width:599px) { #shelves .slot { zoom:1.25; } }
+
+/* 원목 책장(2026-12-26, 효니 «응 그러자»): 효니 책장만(<html data-wood>). 범용판·이북리더기는 위의 떠 있는 선반 그대로.
+   해마다 책장 하나(.months), 달마다 칸 하나(.month), 달 이름은 선반 앞 이름표(.month-head). 짧은 달은 한 선반에 나란히 놓여 칸이 벽까지 찬다.
+   나무마다 --wood 앞면 --wood-deep 아랫면 --case-back 뒤판 --on-case 뒤판 위 글자(대비 4.5 이상), 벽(--bg)은 나무와 어울리는 색으로 */
+/* --grain: 나뭇결 한 장(가로로 긴 잡음을 검정으로만, 640x160 이어 붙임). 그림 파일 없이 css 안에 둔다 */
+[data-wood] { --tag:#efe5cf; --tag-ink:#3a2a1e; --grain:url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20width%3D'640'%20height%3D'160'%3E%3Cfilter%20id%3D'g'%20x%3D'0'%20y%3D'0'%20width%3D'100%25'%20height%3D'100%25'%3E%3CfeTurbulence%20type%3D'fractalNoise'%20baseFrequency%3D'0.004%200.3'%20numOctaves%3D'2'%20seed%3D'7'%20stitchTiles%3D'stitch'%2F%3E%3CfeColorMatrix%20values%3D'0%200%200%200%200%20%200%200%200%200%200%20%200%200%200%200%200%20%200%200.6%200%200%20-0.2'%2F%3E%3C%2Ffilter%3E%3Crect%20width%3D'640'%20height%3D'160'%20filter%3D'url(%23g)'%2F%3E%3C%2Fsvg%3E"); }
+[data-wood="walnut"] { --wood:#614432; --wood-deep:#402b1f; --case-back:#35261c; --case-shade:rgba(0,0,0,.5); --on-case:#e9dcc8; }
+[data-wood="oak"] { --wood:#cfa973; --wood-deep:#a98251; --case-back:#e6d0aa; --case-shade:rgba(90,58,20,.34); --on-case:#4a3516; --bg:#f7f2e8; --surface:#fdfaf3; --muted:#655a4b; --line:#d9cfbc; --paper:#fbf5e6; --paper-edge:#e5dac2; }
+[data-wood="cherry"] { --wood:#94492c; --wood-deep:#6b301b; --case-back:#4b2417; --case-shade:rgba(20,4,0,.5); --on-case:#f3ddcf; --bg:#eef2ea; --surface:#fafcf8; --muted:#56635a; --line:#c6d0c4; }
+[data-wood="ebony"] { --wood:#383431; --wood-deep:#1c1a19; --case-back:#262322; --case-shade:rgba(0,0,0,.6); --on-case:#e4dfd8; --bg:#f4f2ec; --surface:#fcfbf7; --muted:#5c5b57; --line:#cfccc3; }
+@media (prefers-color-scheme: dark) {
+  [data-wood="walnut"]:not([data-theme="light"]) { --wood:#5a3f2e; --wood-deep:#38261b; --case-back:#2a1d15; --case-shade:rgba(0,0,0,.55); }
+  [data-wood="oak"]:not([data-theme="light"]) { --wood:#8f6f46; --wood-deep:#66502f; --case-back:#43331f; --case-shade:rgba(0,0,0,.45); --on-case:#f0e2c8; --bg:#241f18; --surface:#2f2920; --muted:#c0b49f; --line:#544a3b; --paper:#2f2a21; --paper-edge:#4a4234; }
+  [data-wood="cherry"]:not([data-theme="light"]) { --wood:#7c3d25; --wood-deep:#532616; --case-back:#3a1c12; --bg:#18211c; --surface:#222d27; --muted:#aebdb2; --line:#43524a; }
+  [data-wood="ebony"]:not([data-theme="light"]) { --wood:#474240; --wood-deep:#2a2726; --case-back:#1d1b1a; --bg:#121212; --surface:#1f1f1f; --muted:#b3b2ad; --line:#444444; }
+}
+[data-wood] .months { gap:0 10px; align-items:stretch; padding:10px 10px 0; border-radius:4px; background:var(--grain),var(--wood); box-shadow:inset 0 0 0 1px rgba(0,0,0,.18),0 8px 16px -8px rgba(0,0,0,.45); }
+[data-wood] .month { position:relative; display:flex; flex-direction:column; justify-content:flex-end; flex:1 1 auto; min-height:240px; background:linear-gradient(to right,var(--case-shade),transparent 8px,transparent calc(100% - 8px),var(--case-shade)),linear-gradient(to bottom,var(--case-shade),transparent 40px),var(--grain),var(--case-back); }
+[data-wood] .shelf.now .months { width:fit-content; max-width:100%; } /* 몇 권뿐이라 책장도 그만큼만 */
+[data-wood] .shelf.now .month { min-height:0; }
+[data-wood] .rack { padding:var(--space-3) var(--space-3) 0; row-gap:var(--space-3); }
+[data-wood] .slot { border-bottom-width:20px; }
+[data-wood] .slot::after { bottom:-20px; height:20px; background:linear-gradient(to bottom,rgba(255,255,255,.16) 0 1px,transparent 1px 16px,var(--wood-deep) 16px),var(--wood); box-shadow:none; } /* 판이 책마다 겹쳐 깔리므로 그림자를 주면 겹쳐서 새까매지고, 결을 깔면 책마다 끊겨 보인다 */
+[data-wood] .rack::after { content:""; display:block; position:absolute; left:0; right:0; bottom:0; height:20px; background:linear-gradient(to bottom,rgba(255,255,255,.16) 0 1px,transparent 1px 16px,var(--wood-deep) 16px),var(--grain),var(--wood); pointer-events:none; } /* 맨 아랫줄 판은 결이 이어진 한 장으로 덮는다 */
+@media (max-width:599px) { [data-wood] #shelves .rack::after { height:25px; background:linear-gradient(to bottom,rgba(255,255,255,.16) 0 1px,transparent 1px 20px,var(--wood-deep) 20px),var(--grain),var(--wood); } } /* 선반이 1.25배라 판도 25px */
+[data-wood] .month-head { position:absolute; left:var(--space-3); bottom:2px; z-index:1; margin:0; padding:0 var(--space-2); gap:var(--space-1); align-items:center; border-radius:2px; background:var(--tag); color:var(--tag-ink); font-size:.75rem; line-height:1rem; box-shadow:0 1px 1px rgba(0,0,0,.35); pointer-events:none; }
+[data-wood] .month-head h3 { font-size:inherit; }
+[data-wood] .month-head span { color:inherit; font-size:inherit; }
+[data-wood] .lbook.gone { color:var(--on-case); border-color:var(--on-case); }
+.ed-swatch[data-wood] { background:var(--case-back); border:solid var(--wood); border-width:4px 4px 8px; }
+/* 표지로 세운 책: 그림을 받기 전에는 0.69 비율로 자리를 잡고 받으면 그 표지 비율로(js faceBook, 좁은 시집이 안 잘리게). 오른쪽에 종이 두께를 보인다 */
+.slot.facing { padding-inline:var(--space-1) var(--space-2); }
+.face { position:relative; flex:none; display:block; padding:var(--space-2); border:0; border-radius:2px 3px 3px 2px; overflow:hidden; color:#222; font-family:var(--font-title); font-weight:700; font-size:.84rem; line-height:1.35; text-align:left; box-shadow:2px 0 0 #e9e4d8,3px 0 0 #b9b2a3,6px 2px 8px rgba(0,0,0,.45); transition:transform .15s ease; }
+.face:hover,.face:focus-visible { transform:translateY(-6px); z-index:2; }
+.face img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; opacity:0; }
+.face.on img { opacity:1; }
+.face::after { content:""; position:absolute; inset:0; pointer-events:none; background:linear-gradient(to right,rgba(0,0,0,.22) 0,rgba(255,255,255,.2) 3%,rgba(0,0,0,.14) 5%,transparent 9%); }
+.face i { position:absolute; right:4px; bottom:4px; z-index:1; padding:0 4px; border-radius:3px; background:rgba(255,255,255,.88); color:#222; font:500 .7rem/1.4 var(--font-body); }
+.face.pull { z-index:3; }
+@media (prefers-reduced-motion: no-preference) { .face img { transition:opacity .35s ease; } }
+@media (prefers-reduced-motion: reduce) { .face { transition:none; } }

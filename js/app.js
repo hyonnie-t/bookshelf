@@ -51,6 +51,7 @@ function rebuild() {
     const pub = works.get(id) || {};
     const m = { recs:[], notes:[], ...pub, ...w, id, th:w.th || (DEMO ? pub.th : []) || [], y:w.y || pub.y || '', fd:w.fd || pub.fd || '' };
     if (w.ser === undefined) delete m.ser; // 시리즈 손으로 고치기도 비공개 칸이 정한다(지운 값을 공개본이 되살리지 않게, 2026-11-15 검토자 재현)
+    if (w.face === undefined) delete m.face; // 표지로 세우기(2026-12-26)도 비공개 칸이 정한다(«자동으로»가 공개본의 옛 값에 덮이지 않게)
     if (w.st === undefined) delete m.st; // 읽기 상태는 비공개 칸이 정한다. 공개본의 st('reading'·'not', tools/publish.js가 만듦)가 주인이 바꾼 상태를 덮지 않게(2026-11-15)
     works.set(id, m);
   });
@@ -280,6 +281,56 @@ function spine(w, pose) {
   if (gap) slot.style.setProperty('--gap', gap + 'px');
   return slot;
 }
+// 표지로 세운 책(2026-12-26, 효니 «응 그러자» — 원목 책장): 효니 책장의 원목 책장·실물 책등 보기에서만. 표지는 책 창과 같은 예스24 그림을 볼 때 불러온다(저장 안 함).
+// works/{id}.face = true 늘 표지로 / false 늘 책등으로 / 없음 자동(그 칸에서 밑줄 많은 순, 칸마다 1~2권)
+const woodOn = () => !!document.documentElement.dataset.wood;
+const phoneShelf = matchMedia('(max-width:599px)'); // css의 선반 1.25배와 같은 폭
+const canFace = (w) => woodOn() && !!useReal(w);
+const markCount = (w) => Math.max((w.marks || []).length, (w.qs || []).length);
+function pickFaces(items) {
+  const ok = items.filter(canFace), on = ok.filter((w) => w.face === true);
+  const max = phoneShelf.matches || items.length < 10 ? 1 : 2;
+  const auto = ok.filter((w) => typeof w.face !== 'boolean' && (!spineMark(w) || isReading(w)))
+    .sort((a, b) => markCount(b) - markCount(a) || reviewsOf(b).length - reviewsOf(a).length || a.id.localeCompare(b.id));
+  return new Set([...on, ...auto.slice(0, Math.max(0, max - on.length))]);
+}
+function faceBook(w, height) {
+  const real = realOf(w), h = height || realH(real.mh), rv = reviewsOf(w), full = titleOf(w), only = showsOnlyMe(w);
+  const b = el('button', { type:'button', className:'face' + (rv.length ? ' has-ig' : '') }, el('span', { textContent:w.t || full }));
+  b.style.height = h + 'px'; b.style.width = Math.round(h * 0.69) + 'px';
+  const c = coverColors(w); // 그림을 받는 동안·못 받으면 표지 색 바탕에 제목
+  if (c) { const p = spineColor(c, 'base', isDark(), hash('tone' + w.id)); b.style.backgroundColor = p.bg; b.style.color = p.ink; } else b.style.backgroundColor = themeVar(w.th[0]);
+  const img = el('img', { alt:'', decoding:'async', loading:'lazy' });
+  img.referrerPolicy = 'no-referrer';
+  img.onload = () => {
+    b.classList.add('on');
+    const wd = Math.round(h * Math.max(0.5, Math.min(1, img.naturalWidth / img.naturalHeight))); // 좁은 시집·네모난 그림책도 안 잘리게
+    if (Math.abs(wd - parseFloat(b.style.width)) < 3) return;
+    b.style.width = wd + 'px';
+    clearTimeout(rebalanceTimer); rebalanceTimer = setTimeout(() => { if (S.view === 'shelf') balanceRacks(); }, 300);
+  };
+  img.onerror = () => img.remove();
+  img.src = Y24_COVER(real.no);
+  b.append(img);
+  if (only) b.append(el('i', { textContent:'나만' }));
+  b.setAttribute('aria-label', `${full}${w.a ? ', ' + w.a : ''}, 글 ${rv.length}개${only ? ', 나만 보기' : ''}`);
+  b.onclick = () => pullOut(b, () => openBook(w.id, b));
+  return el('div', { className:'slot facing' }, b);
+}
+// 맨 위 «읽는 중» 칸: 최근에 읽던 책 몇 권만 표지로. 나머지는 «모두 보기»(읽는 중 종류)로 간다
+function readingShelf() {
+  if (!woodOn() || spineView !== 'real' || S.kind !== 'book' || S.q || S.theme || S.onlyIg || S.onlyMe) return null;
+  const all = list().filter((w) => inShelfKind(w, 'reading') && !isHidden(w));
+  const key = (w) => `${w.y || ''} ${w.md || w.fd || ''}`;
+  const top = all.filter((w) => canFace(w) && w.face !== false).sort((a, b) => key(b).localeCompare(key(a))).slice(0, phoneShelf.matches ? 3 : 5);
+  if (!top.length) return null;
+  const more = el('button', { className:'copy', type:'button', textContent:`${all.length}권 모두 보기` });
+  more.onclick = () => { S.kind = 'reading'; renderShelf(); const first = $('kinds').querySelector('[aria-pressed="true"]'); if (first) first.focus({ preventScroll:true }); };
+  return el('section', { className:'shelf now' }, el('div', { className:'shelf-head' }, el('h2', { textContent:'읽는 중' }), all.length > top.length ? more : null),
+    el('div', { className:'months' }, el('div', { className:'month' }, el('div', { className:'rack' }, top.map((w) => faceBook(w, phoneShelf.matches ? 90 : 172))))));
+}
+phoneShelf.addEventListener('change', () => { if (woodOn() && D.works.size) renderShelf(); }); // 폭이 바뀌면 세우는 권수도 바뀐다
+
 // 선반 끝: 책이 8권 이상이면 2~3권을 눕혀 쌓고(선반당 한 번), 그 앞에 기대어 선 책을 둔다. 기댄 책과 눕힌 책은 합쳐 3권을 넘기지 않는다
 function shelfBooks(items) {
   const n = items.length;
@@ -358,11 +409,14 @@ syncOrder();
 function yearBody(y, rows, unit) {
   const dir = S.order === 'old' ? 1 : -1;
   // 같은 선반(같은 달) 안의 같은 시리즈 권은 권 순서로 붙여 꽂는다(2026-11-15). 다른 달에 읽은 권은 읽은 달 그대로
-  const rack = (items) => el('div', { className:'rack' }, shelfBooks(keepTogether(items.sort((a, b) => dir * (a.md || a.fd).localeCompare(b.md || b.fd)), D.series)));
+  const rack = (items) => {
+    const row = keepTogether(items.sort((a, b) => dir * (a.md || a.fd).localeCompare(b.md || b.fd)), D.series), faces = pickFaces(row);
+    return el('div', { className:'rack' }, shelfBooks(row.filter((w) => !faces.has(w))), row.filter((w) => faces.has(w)).map((w) => faceBook(w)));
+  };
   const months = {}, unknown = [];
   rows.forEach((w) => { const m = /^\d{4}$/.test(y) ? w.md.slice(0, 7) : ''; if (m) (months[m] = months[m] || []).push(w); else unknown.push(w); });
   const keys = Object.keys(months).sort((a, b) => dir * a.localeCompare(b));
-  if (!keys.length) return rack(rows);
+  if (!keys.length) return woodOn() ? el('div', { className:'months' }, el('div', { className:'month' }, rack(rows))) : rack(rows);
   const part = (label, items) => el('div', { className:'month' }, el('div', { className:'month-head' }, el('h3', { textContent:label }), el('span', { textContent:`${items.length}${unit}` })), rack(items));
   return el('div', { className:'months' }, keys.map((m) => jumpMark(part(`${+m.slice(5)}월`, months[m]), m)), unknown.length ? part('달을 모르는 책', unknown) : null);
 }
@@ -391,17 +445,17 @@ function renderShelf() {
     $('shelves').replaceChildren(el('div', { className:'empty' }, el('div', { textContent:'조건에 맞는 책이 없어요. 종류나 주제를 바꿔 보세요.' }), reset));
     return;
   }
-  $('shelves').replaceChildren(...ys.map((y) => jumpMark(el('section', { className:'shelf' },
+  $('shelves').replaceChildren(...[readingShelf()].filter(Boolean), ...ys.map((y) => jumpMark(el('section', { className:'shelf' },
     el('div', { className:'shelf-head' }, el('h2', { textContent:y }), el('span', { textContent:`${byYear[y].length}${unit}` + ((n) => (n ? ` · 그중 안 읽음 ${n}` : ''))(byYear[y].filter(isNotRead).length) })), // 안 읽음(2026-11-15)은 책장에 꽂히되 머리글 «읽은 책» 수에서 빠지니 연도 머리글에 따로 적는다
     yearBody(y, byYear[y], unit)), y)));
   balanceRacks();
-  if ($('y24Note')) $('y24Note').hidden = !(realView() && document.querySelector('#shelves .spine.real')); // 예스24 이용약관 제6조 출처 표기
+  if ($('y24Note')) $('y24Note').hidden = !(realView() && document.querySelector('#shelves .spine.real,#shelves .face')); // 예스24 이용약관 제6조 출처 표기
   watch('.shelf');
 }
 // 두 줄 넘게 꽂히는 칸: 아랫줄에 한두 권만 남지 않게, 줄 수는 그대로 두고 칸 폭을 줄여 줄마다 비슷하게 꽂는다(글의 줄 고르기와 같은 생각)
 function balanceRacks() {
-  const racks = [...$('shelves').querySelectorAll('.rack')];
-  racks.forEach((r) => { r.style.maxWidth = ''; });
+  const racks = [...$('shelves').querySelectorAll('.rack')], wood = woodOn();
+  racks.forEach((r) => { r.style.maxWidth = ''; r.style.paddingRight = ''; });
   const plan = racks.map((r) => {
     const ws = [...r.children].map((k) => k.getBoundingClientRect().width);
     if (ws.length < 3) return 0;
@@ -412,9 +466,10 @@ function balanceRacks() {
     if (R < 2) return 0;
     let lo = Math.max(...ws), hi = inner;
     while (hi - lo > 1) { const mid = (lo + hi) / 2; if (rows(mid) <= R) hi = mid; else lo = mid; }
-    return hi + 2 < inner ? Math.ceil(hi) + side + 1 : 0;
+    if (hi + 2 >= inner) return 0;
+    return wood ? Math.floor(inner - hi - 1 + parseFloat(cs.paddingRight)) : Math.ceil(hi) + side + 1; // 원목 책장은 칸이 벽까지 차야 하니 폭 대신 오른쪽 여백을 늘린다
   });
-  racks.forEach((r, i) => { if (plan[i]) r.style.maxWidth = plan[i] + 'px'; });
+  racks.forEach((r, i) => { if (plan[i]) r.style[wood ? 'paddingRight' : 'maxWidth'] = plan[i] + 'px'; });
   // 기댄 책이 줄의 맨 앞으로 넘어가면 받칠 책이 없으니 바로 세운다(창 폭이 바뀌면 다시 잰다)
   $('shelves').querySelectorAll('.slot.lean').forEach((s) => { const p = s.previousElementSibling; s.classList.toggle('alone', !p || Math.abs(p.getBoundingClientRect().bottom - s.getBoundingClientRect().bottom) > 4); }); // 달 선반은 칸 키가 달라 아랫변으로 같은 줄인지 본다
 }
@@ -518,8 +573,11 @@ if ('ResizeObserver' in window) new ResizeObserver(syncNavH).observe($('topnav')
 
 /* ---------- 색 에디션: 기기마다 저장한다 ---------- */
 const EDITIONS = [['base','표지 색','책마다 표지에서 뽑은 색'],['paper','오래된 종이','크림색 종이와 나무 선반'],['forest','숲속 서재','이끼색과 풀색'],['sea','새벽 바다','맑고 서늘한 푸른색'],['blossom','봄 벚꽃','연한 분홍빛'],['ink','먹과 한지','거의 무채색인 묵직한 서가'],['night','밤 서재','늘 어두운 밤빛 배경에 표지 색 그대로'],['eink','이북리더기','흑백·큰 글자·움직임 없음. 전자잉크 화면용']];
+// 효니 책장은 색 대신 나무 종류(2026-12-26, 효니 «에디션 거의 의미 없는 거 같아서»·«원목 책장을 살릴 수 있는 에디션»). 값은 <html data-wood>, 이북리더기만 예전처럼 data-edition="eink"(원목 책장 끔).
+// 옛 색 에디션을 저장해 둔 기기는 index.html 첫 줄 스크립트가 월넛으로 연다. 범용판은 색 에디션 그대로
+const WOODS = [['walnut','월넛','짙은 밤색. 책 색이 가장 또렷해요'],['oak','오크','밝은 꿀색 나무에 따뜻한 벽'],['cherry','체리','붉은 나무에 풀빛 벽'],['ebony','흑단','먹빛 나무에 차분한 벽']];
 const ED_KEY = LOCAL ? 'myshelf-edition' : 'shelf-edition';
-const curEdition = () => document.documentElement.dataset.edition || 'base';
+const curEdition = () => document.documentElement.dataset.edition || (LOCAL ? 'base' : document.documentElement.dataset.wood || 'walnut');
 function syncBarColor() {
   const c = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
   const m = document.querySelector('meta[name="theme-color"]');
@@ -527,10 +585,12 @@ function syncBarColor() {
 }
 function setEdition(id) {
   const wasEink = curEdition() === 'eink';
-  if (id === 'base') delete document.documentElement.dataset.edition; else document.documentElement.dataset.edition = id;
+  const de = document.documentElement;
+  if (LOCAL ? id === 'base' : id !== 'eink') delete de.dataset.edition; else de.dataset.edition = id;
+  if (!LOCAL) { if (id === 'eink') delete de.dataset.wood; else de.dataset.wood = id; }
   syncBarColor();
   repaintSpines();
-  if (spineView === 'real' && wasEink !== (id === 'eink')) { if (D.works.size) renderShelf(); if (D.lib.length) { renderLibrary(); renderWant(); } } // 이북리더기는 흑백 색 책등이라 실물 그림 책장을 다시 꽂는다
+  if ((spineView === 'real' || !LOCAL) && wasEink !== (id === 'eink')) { if (D.works.size) renderShelf(); if (D.lib.length) { renderLibrary(); renderWant(); } } // 이북리더기는 흑백 색 책등이라 실물 그림 책장을 다시 꽂는다
 }
 function setSpineView(v) {
   if (spineView === v) return;
@@ -543,7 +603,8 @@ function openEditionForm() {
   let chosen = false;
   const dark = matchMedia('(prefers-color-scheme: dark)').matches; // 견본은 지금 에디션이 아니라 기기 설정 기준(밤 서재에서 열어도 다른 에디션은 고르면 보일 판으로)
   const THEME_SAMPLES = ['소설','에세이','역사','철학','사회·정치','여행','법','시','과학·환경','예술'];
-  const opts = EDITIONS.map(([id, name, note]) => {
+  const wood = (id) => !LOCAL && id !== 'eink';
+  const opts = (LOCAL ? EDITIONS : [...WOODS, EDITIONS.find(([id]) => id === 'eink')]).map(([id, name, note]) => {
     if (LOCAL && id === 'base') { name = '조용한 서가'; note = '지금까지 쓰던 차분한 색'; } // 범용판은 표지 색을 쓰지 않고 주제 색으로 칠한다
     if (LOCAL && id === 'night') note = '늘 어두운 밤빛 배경';
     const r = el('input', { type:'radio', name:'edition', value:id, checked:id === was });
@@ -553,11 +614,11 @@ function openEditionForm() {
       s.style.background = LOCAL ? themeVar(THEME_SAMPLES[i]) : id === 'eink' ? '#fff' : spineColor([c], id, id === 'night' || dark, i).bg; s.style.height = `${60 + (i * 37) % 40}%`;
       return s;
     }));
-    sw.dataset.edition = id;
+    if (wood(id)) sw.dataset.wood = id; else sw.dataset.edition = id;
     sw.setAttribute('aria-hidden', 'true');
     return el('label', { className:'ed-opt' }, r, el('b', { textContent:name }), sw, el('p', { className:'ed-note', style:'grid-column:1 / -1', textContent:note }));
   });
-  const box = el('div', { className:'ed-list', role:'radiogroup', ariaLabel:'색 에디션' }, opts);
+  const box = el('div', { className:'ed-list', role:'radiogroup', ariaLabel:LOCAL ? '색 에디션' : '책장 나무' }, opts);
   // 책등 보기(효니 본판만): 실물 책등(예스24 그림, 못 찾은 책은 색 책등) / 색 책등(모든 책을 아래 에디션 색으로)
   const wasView = spineView;
   const views = el('fieldset', { className:'field reading-pick' }, el('legend', { textContent:'책등' }),
@@ -566,13 +627,13 @@ function openEditionForm() {
       r.onchange = () => setSpineView(v);
       return el('label', { className:'seg' }, r, el('span', { textContent:l }));
     })),
-    el('small', { textContent:'실물 책등은 예스24 책등 사진이에요. 못 찾은 책과 이북리더기 에디션은 아래 색으로 칠해요.' }));
+    el('small', { textContent:LOCAL ? '실물 책등은 예스24 책등 사진이에요. 못 찾은 책과 이북리더기 에디션은 아래 색으로 칠해요.' : '실물 책등은 예스24 사진이에요. 표지로 세운 책도 실물 책등일 때만 보여요.' }));
   $('form').addEventListener('close', () => { if (!chosen) { setEdition(was); setSpineView(wasView); } }, { once:true });
-  showForm('색 에디션', [views, box, el('p', { className:'ed-note', textContent:'고르면 뒤의 책장이 바로 바뀌어요. 이 기기에서만 바뀌고, 어두운 화면에서는 같은 색의 어두운 판으로 보여요.' })].filter(Boolean), async () => {
+  showForm(LOCAL ? '색 에디션' : '책장 나무', [views, box, el('p', { className:'ed-note', textContent:!LOCAL ? '고르면 뒤의 책장이 바로 바뀌어요. 이 기기에서만 바뀌어요.' : '고르면 뒤의 책장이 바로 바뀌어요. 이 기기에서만 바뀌고, 어두운 화면에서는 같은 색의 어두운 판으로 보여요.' })].filter(Boolean), async () => {
     chosen = true;
     try { localStorage.setItem(ED_KEY, curEdition()); localStorage.setItem(SPINE_VIEW_KEY, spineView); } catch (e) {}
-    toast('이 색으로 쓸게요');
-  }, '이 색으로 쓰기');
+    toast(LOCAL ? '이 색으로 쓸게요' : '이 책장으로 쓸게요');
+  }, LOCAL ? '이 색으로 쓰기' : '이 책장으로 쓰기');
 }
 $('editionBtn').onclick = openEditionForm;
 
@@ -1017,6 +1078,16 @@ async function setY24(w, v, msg, raise) {
   markRecolor(w, w.t, v); // 판이 바뀌면 표지·책등 색도 그 판으로(2026-11-15). 표지 메모리는 저장 전에 지워 다시 그릴 때 새로 찾는다
   try { await saveWork({ ...w, y24:v }, msg); } catch (e) { console.error(e); if (raise) throw e; toast(e.userMsg || '저장하지 못했어요. 인터넷 연결을 확인해 주세요'); return; }
   if ($('sheet').open) reshow();
+}
+// 표지로 세우기(2026-12-26): 책 창 «⋯ 더 보기»에서. v = true 표지, false 책등, undefined 자동. 방문자 화면은 다음 공개 반영 때
+async function setFace(w, v) {
+  const was = w.face, put = async (f, msg) => { const cur = D.works.get(w.id); if (!cur) return; await saveWork({ ...cur, face:f }, msg); if ($('sheet').open) reshow(); };
+  try { await put(v, ''); toastUndo(v === true ? '책장에 표지로 세웠어요' : v === false ? '책장에 책등으로 꽂았어요' : '밑줄 많은 순서로 저절로 골라요', () => put(was, '되돌렸어요')); } catch (e) { saveFailed(e); }
+}
+function faceTools(w) {
+  if (LOCAL || !canPickSpine(w) || !realOf(w)) return [];
+  const one = (label, v) => { const b = el('button', { className:'copy', type:'button', textContent:label }); b.onclick = () => setFace(w, v); return b; };
+  return [w.face !== true ? one('표지로 세우기', true) : null, w.face !== false ? one('책등으로 꽂기', false) : null, typeof w.face === 'boolean' ? one('표지·책등 자동으로', undefined) : null].filter(Boolean);
 }
 // 예스24 상품 주소(또는 번호)를 붙여 넣으면 책등 그림을 받아 보고 비율을 재서 저장한다. 그림은 저장하지 않는다
 function openY24Form(w) {
@@ -1488,7 +1559,7 @@ function renderTome(w, item, from) {
     if (!LOCAL && w.known) { const on = !!geulOf(w.id); geul = el('button', { className:'copy', type:'button', textContent:on ? '글감 서랍에서 빼기' : '글감 서랍에 넣기' }); geul.onclick = () => saveGeul(on ? geulOff(w.id) : { [w.id]:geulVal(w, '책 창에서 고름') }, on ? '글감 서랍 보낼 목록에서 뺐어요' : '글감 서랍 보낼 목록에 넣었어요').then(() => { if ($('sheet').open) reshow(); }).catch(saveFailed); }
     let draftBtn = null; // 블로그·인스타 초안 요청(2026-11-25): 범용판 없음, 제목 확인된 책만
     if (!LOCAL && w.known) { const d = draftOf(w.id); draftBtn = el('button', { className:'copy', type:'button', textContent:!d ? '블로그·인스타 초안 요청' : d.done ? '블로그·인스타 초안 다시 요청' : `블로그·인스타 초안 요청 고치기(${d.at || '요청함'})` }); draftBtn.onclick = () => openDraftForm(w); }
-    left.push(el('div', { className:'actions' }, addRec, addMark), el('div', { className:'actions sub' }, editBook, moreMenu([merge, unmerge, spineBtn, w.pub ? share : null, geul, draftBtn, ...lib.tools])));
+    left.push(el('div', { className:'actions' }, addRec, addMark), el('div', { className:'actions sub' }, editBook, moreMenu([merge, unmerge, spineBtn, ...faceTools(w), w.pub ? share : null, geul, draftBtn, ...lib.tools])));
   } else if (S.owner && lib.tools.length) left.push(el('div', { className:'actions sub' }, lib.tools)); // 서재에만 있는 책: 서재 단추는 그대로
   else if (w.pub) left.push(el('div', { className:'memo-foot share' }, share));
   // 표지: 앞면은 책등과 같은 색, 뒷면은 왼쪽 면과 같은 종이. 펼칠 때와 덮을 때만 보인다
