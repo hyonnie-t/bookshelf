@@ -71,9 +71,11 @@ export function mergePlan(keep, drop, opt = {}) {
   else if (keep.st === 'not' || drop.st === 'not') { next.st = 'not'; delete next.unread; }
   else if (keep.st === 'reading') delete next.st;
   if (!next.wc && src.wc) next.wc = src.wc; // 왓챠 작품 코드(영화 공개 판정에 쓰임)
+  if (typeof next.face !== 'boolean' && typeof src.face === 'boolean') next.face = src.face; // 표지로 세우기(2026-12-26): 남는 칸이 자동이면 빠지는 칸에서 고른 값을 잇는다
   const was = { a:keep.a || '', p:keep.p || '', th:keep.th || [], known:keep.known, unread:keep.unread, guess:keep.guess, only:keep.only, y:keep.y || '', fd:keep.fd || '' };
   if (next.t !== (keep.t || '')) was.t = keep.t || '';
   if (next.st !== keep.st) was.st = keep.st === undefined ? 'none' : keep.st; // 'none': 합치기 전에 st 칸이 없었음
+  if (next.face !== keep.face) was.face = 'none';
   if (next.wc !== keep.wc) was.wc = keep.wc === undefined ? 'none' : keep.wc;
   // opt.spine이 0이면 색 책등(빠지는 칸의 다른 제목을 남길 때, 2026-11-15)
   if (opt.spine != null) { next.y24 = opt.spine; was.y24c = true; was.y24 = keep.y24 === undefined ? 'none' : keep.y24; } // 'none': 합치기 전에 y24 칸이 없었음(null은 저장소가 지운다)
@@ -98,11 +100,12 @@ export function undoPlan(stored, keep, id) {
   const keepRecs = recs.filter((x) => !cameFrom(x, id)).map((x) => { const n = mixOf(x, id); return n >= 0 && dups[n] ? dups[n].k : x; });
   const backRecs = [...recs.filter((x) => cameFrom(x, id)).map(stepBack), ...dups.map((x) => x.d)].sort(byDate);
   const back = clone({ ...rest, recs:backRecs, notes:notes.filter((x) => cameFrom(x, id)).map(stepBack), archived:archived.filter((x) => cameFrom(x, id)).map(stepBack), marks:marks.filter((x) => cameFrom(x, id)).map(stepBack) });
-  const { y24c, y24, st, wc, ...wasRest } = was || {};
+  const { y24c, y24, st, wc, face, ...wasRest } = was || {};
   const next = clone({ ...keep, ...wasRest, th:(was && was.th) || [], recs:keepRecs.sort(byDate), notes:notes.filter((x) => !cameFrom(x, id)), archived:archived.filter((x) => !cameFrom(x, id)), marks:marks.filter((x) => !cameFrom(x, id)) });
   ['unread', 'guess', 'known', 'only'].forEach((k) => { if (!was || was[k] === undefined) delete next[k]; }); // 합치기 전에 없던 표시는 지운다
   if (y24c) { if (y24 === 'none') delete next.y24; else next.y24 = y24; }
   if (st !== undefined) { if (st === 'none') delete next.st; else next.st = st; }
+  if (face === 'none') delete next.face;
   if (wc !== undefined) { if (wc === 'none') delete next.wc; else next.wc = wc; }
   return { next, back };
 }
