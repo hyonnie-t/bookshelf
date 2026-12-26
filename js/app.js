@@ -295,11 +295,11 @@ function pickFaces(items) {
   return new Set([...on, ...auto.slice(0, Math.max(0, max - on.length))]);
 }
 function faceBook(w, height) {
-  const real = realOf(w), h = height || realH(real.mh), rv = reviewsOf(w), full = titleOf(w), only = showsOnlyMe(w);
+  const real = realOf(w), h = height || realH(real.mh), rv = reviewsOf(w), full = titleOf(w), only = showsOnlyMe(w), mark = isReading(w) ? (only ? '나만' : '') : spineMark(w);
   const b = el('button', { type:'button', className:'face' + (rv.length ? ' has-ig' : '') }, el('span', { textContent:w.t || full }));
   b.style.height = h + 'px'; b.style.width = Math.round(h * 0.69) + 'px';
   const c = coverColors(w); // 그림을 받는 동안·못 받으면 표지 색 바탕에 제목
-  if (c) { const p = spineColor(c, 'base', isDark(), hash('tone' + w.id)); b.style.backgroundColor = p.bg; b.style.color = p.ink; } else b.style.backgroundColor = themeVar(w.th[0]);
+  if (c) { const p = spineColor(c, 'base', isDark(), hash('tone' + w.id)); b.style.backgroundColor = p.bg; b.style.color = p.ink; } else { b.style.backgroundColor = themeVar(w.th[0]); b.style.color = 'var(--ink)'; }
   const img = el('img', { alt:'', decoding:'async', loading:'lazy' });
   img.referrerPolicy = 'no-referrer';
   img.onload = () => {
@@ -312,7 +312,7 @@ function faceBook(w, height) {
   img.onerror = () => img.remove();
   img.src = Y24_COVER(real.no);
   b.append(img);
-  if (only) b.append(el('i', { textContent:'나만' }));
+  if (mark) b.append(el('i', { textContent:mark }));
   b.setAttribute('aria-label', `${full}${w.a ? ', ' + w.a : ''}, 글 ${rv.length}개${only ? ', 나만 보기' : ''}`);
   b.onclick = () => pullOut(b, () => openBook(w.id, b));
   return el('div', { className:'slot facing' }, b);
@@ -456,6 +456,8 @@ function renderShelf() {
 function balanceRacks() {
   const racks = [...$('shelves').querySelectorAll('.rack')], wood = woodOn();
   racks.forEach((r) => { r.style.maxWidth = ''; r.style.paddingRight = ''; });
+  const leans = [...$('shelves').querySelectorAll('.slot.lean')];
+  leans.forEach((s) => s.classList.remove('alone')); // 지난번에 바로 세운 책은 좁게 재지므로 풀고 잰다(2026-12-26 검토자 재현: 폰에서 줄이 하나 늘었다)
   const plan = racks.map((r) => {
     const ws = [...r.children].map((k) => k.getBoundingClientRect().width);
     if (ws.length < 3) return 0;
@@ -471,7 +473,17 @@ function balanceRacks() {
   });
   racks.forEach((r, i) => { if (plan[i]) r.style[wood ? 'paddingRight' : 'maxWidth'] = plan[i] + 'px'; });
   // 기댄 책이 줄의 맨 앞으로 넘어가면 받칠 책이 없으니 바로 세운다(창 폭이 바뀌면 다시 잰다)
-  $('shelves').querySelectorAll('.slot.lean').forEach((s) => { const p = s.previousElementSibling; s.classList.toggle('alone', !p || Math.abs(p.getBoundingClientRect().bottom - s.getBoundingClientRect().bottom) > 4); }); // 달 선반은 칸 키가 달라 아랫변으로 같은 줄인지 본다
+  const setAlone = (list) => list.forEach((s) => { const p = s.previousElementSibling; s.classList.toggle('alone', !p || Math.abs(p.getBoundingClientRect().bottom - s.getBoundingClientRect().bottom) > 4); }); // 달 선반은 칸 키가 달라 아랫변으로 같은 줄인지 본다
+  setAlone(leans);
+  if (!wood) return;
+  // 원목 책장은 표지가 줄 끝에 있어 폭이 조금만 달라도 혼자 밀린다. 여백을 준 뒤 줄이 늘었으면 그 칸은 여백을 버린다
+  const lines = (r) => new Set([...r.children].map((k) => Math.round(k.getBoundingClientRect().bottom / 8))).size;
+  const pads = racks.filter((r, i) => plan[i]), after = pads.map(lines);
+  pads.forEach((r) => { r._pad = r.style.paddingRight; r.style.paddingRight = ''; });
+  setAlone(leans);
+  const free = pads.map(lines);
+  pads.forEach((r, i) => { if (after[i] <= free[i]) r.style.paddingRight = r._pad; });
+  setAlone(leans);
 }
 let rackTimer = 0, rackW = innerWidth;
 window.addEventListener('resize', () => { if (innerWidth === rackW) return; rackW = innerWidth; clearTimeout(rackTimer); rackTimer = setTimeout(() => { if (S.view === 'shelf') balanceRacks(); }, 120); });
@@ -1085,7 +1097,7 @@ async function setFace(w, v) {
   try { await put(v, ''); toastUndo(v === true ? '책장에 표지로 세웠어요' : v === false ? '책장에 책등으로 꽂았어요' : '밑줄 많은 순서로 저절로 골라요', () => put(was, '되돌렸어요')); } catch (e) { saveFailed(e); }
 }
 function faceTools(w) {
-  if (LOCAL || !canPickSpine(w) || !realOf(w)) return [];
+  if (LOCAL || !canPickSpine(w) || !canFace(w)) return []; // 이북리더기·색 책등 보기에서는 표지를 안 세우므로 메뉴도 없다
   const one = (label, v) => { const b = el('button', { className:'copy', type:'button', textContent:label }); b.onclick = () => setFace(w, v); return b; };
   return [w.face !== true ? one('표지로 세우기', true) : null, w.face !== false ? one('책등으로 꽂기', false) : null, typeof w.face === 'boolean' ? one('표지·책등 자동으로', undefined) : null].filter(Boolean);
 }

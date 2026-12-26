@@ -21,6 +21,11 @@ const REPO = path.join(__dirname, '..');
     assert.strictEqual(next.face, true);
     const u = M.undoPlan(gone, next, 'd');
     assert.strictEqual(u.next.face, true); assert.strictEqual(u.back.face, false);
-    console.log('표지로 세우기 시험 7개 통과');
+    const auto = { ...keep }; delete auto.face;
+    const m = M.mergePlan(auto, { ...drop, face:true }, {});
+    assert.strictEqual(m.next.face, true); // 자동인 칸은 빠지는 칸의 값을 잇는다
+    const v = M.undoPlan(m.gone, m.next, 'd');
+    assert.ok(!('face' in v.next)); assert.strictEqual(v.back.face, true);
+    console.log('표지로 세우기 시험 10개 통과');
   } finally { fs.rmSync(tmp, { recursive:true, force:true }); }
 })().catch((e) => { console.error(e); process.exit(1); });
