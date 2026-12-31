@@ -32,12 +32,27 @@ function excerpt(html) {
 // 제목의 괄호 안 책 이름들
 const bracketed = (t) => [...t.matchAll(/[『「《〈<\[]([^』」》〉>\]]{2,40})[』」》〉>\]]/g)].map((m) => norm(m[1]));
 
+// 깃허브 서버에서 티스토리 연결이 잠깐 끊길 때가 있어(2026-12-30) 30초 쉬고 다시 받는다. 세 번 다 실패하면 액션이 실패한다.
+const TRIES = 3, WAIT_MS = +(process.env.BLOG_WAIT_MS ?? 30000);
+async function readRss() {
+  for (let n = 1; ; n++) {
+    try {
+      const res = await fetch(RSS, { headers:{ 'User-Agent':'Mozilla/5.0 (bookshelf blog sync)' }, signal:AbortSignal.timeout(30000) });
+      if (!res.ok) throw new Error(`RSS 응답 ${res.status}`);
+      const items = (await res.text()).split('<item>').slice(1);
+      if (!items.length) throw new Error('RSS에 글이 없습니다');
+      return items;
+    } catch (e) {
+      const why = e.cause?.code ? `${e.message} (${e.cause.code})` : e.message;
+      if (n >= TRIES) throw new Error(why);
+      console.log(`${n}번째 받기 실패: ${why} · ${WAIT_MS / 1000}초 뒤 다시`);
+      await new Promise((r) => setTimeout(r, WAIT_MS));
+    }
+  }
+}
+
 async function main() {
-  const res = await fetch(RSS, { headers:{ 'User-Agent':'Mozilla/5.0 (bookshelf blog sync)' } });
-  if (!res.ok) throw new Error(`RSS 응답 ${res.status}`);
-  const xml = await res.text();
-  const items = xml.split('<item>').slice(1);
-  if (!items.length) throw new Error('RSS에 글이 없습니다');
+  const items = await readRss();
 
   const books = new Map(JSON.parse(fs.readFileSync(PUB, 'utf8')).books.filter((b) => norm(b.t).length >= 3).map((b) => [norm(b.t), b.id]));
   const prev = fs.existsSync(OUT) ? JSON.parse(fs.readFileSync(OUT, 'utf8')).posts || [] : [];
